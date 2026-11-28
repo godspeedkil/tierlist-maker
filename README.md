@@ -10,6 +10,7 @@ Rank movies, TV series and video games in a drag-and-drop tier list. Paste a lis
 - **Mixed lists**: auto-detect sorts out movies, series and games in one list. Force a type with a tag: `Shōgun [series]`, `Hades [game]`, `Heat [movie]`.
 - **Disambiguation**: remakes, US/UK versions and same-name titles get a **?** badge. Click it, or the ⇄ button, to pick the right version or search by alternate title. Add a year or country to pin a version up front: `Dune (1984)`, `The Office (UK)`.
 - **Drag and drop**: move posters between tiers and the Unranked tray, and reorder within a tier. Works with touch.
+- **Export image**: copy the finished list to your clipboard or download it as a PNG, with or without the title and the unranked tray. Copying needs the https site; when you open the file from disk, download instead.
 - **Your own images**: upload a replacement poster for any card.
 - **Saving**: your list saves automatically in your browser's local storage. Export and import JSON to back it up or move it to another device.
 

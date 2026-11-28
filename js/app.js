@@ -288,6 +288,104 @@ $('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createOb
   a.download=(S.title||'tierlist').replace(/[^\w-]+/g,'_')+'.json';a.click();};
 $('import').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(d.tiers&&d.items){S=d;render();}}catch(err){$('status').textContent='That file is not a tier list export.';}});};
 
+/* ---------- export image ---------- */
+// Images load with CORS so the canvas stays exportable; a host that refuses CORS gets a text tile instead.
+function loadImg(src,retry=true){
+  return new Promise(res=>{
+    if(!src)return res(null);
+    const im=new Image();
+    if(!src.startsWith('data:'))im.crossOrigin='anonymous';
+    im.referrerPolicy='no-referrer';
+    im.onload=()=>res(im);
+    // retry once with a cache-busting param, in case the browser cached a non-CORS copy of the poster
+    im.onerror=()=>retry&&!src.startsWith('data:')?loadImg(src+(src.includes('?')?'&':'?')+'cors=1',false).then(res):res(null);
+    im.src=src;
+  });
+}
+function wrapLines(ctx,text,maxW,maxLines){
+  const words=String(text).split(/\s+/).filter(Boolean),lines=[];let cur='';
+  for(const w of words){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width<=maxW||!cur)cur=t;else{lines.push(cur);cur=w;}}
+  if(cur)lines.push(cur);
+  if(lines.length>maxLines){lines.length=maxLines;lines[maxLines-1]=lines[maxLines-1].replace(/.?$/,'…');}
+  return lines;
+}
+function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+async function drawExport(opt){
+  const W=1200,M=24,LBL=150,CW=96,CH=142,GAP=6,PAD=6,SC=2;
+  const rows=S.tiers.map(t=>({label:t.label,color:t.color,items:t.items}));
+  if(opt.pool&&S.pool.length)rows.push({label:'Unranked',color:'#3a3d48',items:S.pool});
+  const per=Math.max(1,Math.floor((W-2*M-LBL-2*PAD+GAP)/(CW+GAP)));
+  const hs=rows.map(r=>Math.max(1,Math.ceil(r.items.length/per))*(CH+GAP)-GAP+2*PAD);
+  const showTitle=opt.title&&S.title.trim();
+  const titleH=showTitle?70:0;
+  const H=M*2+titleH+hs.reduce((a,b)=>a+b,0)+(rows.length-1)*3;
+  const ids=[...new Set(rows.flatMap(r=>r.items))];
+  try{await Promise.all([document.fonts.load('40px "Archivo Black"'),document.fonts.load('600 13px Inter')]);}catch(e){}
+  const imgs=Object.fromEntries(await Promise.all(ids.map(async id=>{const it=S.items[id];const c=it&&it.cands[it.ci];return [id,await loadImg(c&&c.src)];})));
+  const cv=document.createElement('canvas');cv.width=W*SC;cv.height=H*SC;
+  const ctx=cv.getContext('2d');ctx.scale(SC,SC);
+  ctx.fillStyle='#14151a';ctx.fillRect(0,0,W,H);
+  let y=M;
+  if(showTitle){ctx.fillStyle='#eceef3';ctx.font='40px "Archivo Black", Impact, sans-serif';ctx.textBaseline='middle';
+    ctx.fillText(wrapLines(ctx,S.title.trim(),W-2*M,1)[0],M,y+24);y+=titleH;}
+  let missing=0;
+  rows.forEach((r,ri)=>{
+    const h=hs[ri],x0=M;
+    ctx.fillStyle=r.color;ctx.fillRect(x0,y,LBL,h);
+    ctx.fillStyle='#1d1f26';ctx.fillRect(x0+LBL,y,W-2*M-LBL,h);
+    // tier label: shrink to fit, up to 3 lines
+    ctx.fillStyle=textOn(r.color);ctx.textAlign='center';ctx.textBaseline='middle';
+    let fs=28,lines;
+    // shrink until the whole label fits (max 6 lines), only truncate at the smallest size
+    for(;;){ctx.font=`${fs}px "Archivo Black", Impact, sans-serif`;lines=wrapLines(ctx,r.label||' ',LBL-16,99);
+      const fits=lines.length<=6&&!lines.some(l=>ctx.measureText(l).width>LBL-16)&&lines.length*(fs+2)*1.15<=h-12;
+      if(fits||fs<=12){if(!fits)lines=wrapLines(ctx,r.label||' ',LBL-16,Math.max(1,Math.min(6,Math.floor((h-12)/((fs+2)*1.15)))));break;}
+      fs-=2;}
+    const lh=(fs+2)*1.15;// fs is the size actually used
+    lines.forEach((l,i)=>ctx.fillText(l,x0+LBL/2,y+h/2+(i-(lines.length-1)/2)*lh));
+    // posters
+    r.items.forEach((id,i)=>{
+      const cx=x0+LBL+PAD+(i%per)*(CW+GAP),cy=y+PAD+Math.floor(i/per)*(CH+GAP);
+      const im=imgs[id],it=S.items[id];
+      ctx.save();roundRect(ctx,cx,cy,CW,CH,5);ctx.clip();
+      if(im){const s=Math.max(CW/im.width,CH/im.height),sw=CW/s,sh=CH/s;
+        ctx.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,cx,cy,CW,CH);}
+      else{missing++;ctx.fillStyle='#2b2e38';ctx.fillRect(cx,cy,CW,CH);ctx.fillStyle='#c4c8d2';ctx.font='600 13px Inter, sans-serif';
+        const c=it&&it.cands[it.ci];const tl=wrapLines(ctx,(c&&c.label!=='Uploaded'&&c.label)||(it&&it.title)||'',CW-12,6);
+        tl.forEach((l,j)=>ctx.fillText(l,cx+CW/2,cy+CH/2+(j-(tl.length-1)/2)*16));}
+      ctx.restore();
+    });
+    ctx.textAlign='start';
+    y+=h+3;
+  });
+  return {cv,missing};
+}
+let lastExport=null;
+async function refreshExport(){
+  $('eprev').innerHTML='<p class="hint">Drawing…</p>';$('enote').textContent='';
+  const r=await drawExport({title:$('etitle').checked,pool:$('epool').checked});
+  lastExport=r.cv;$('eprev').replaceChildren(r.cv);
+  if(r.missing)$('enote').textContent=`${r.missing} poster${r.missing>1?'s':''} couldn't be loaded for export and show as a title card instead.`;
+}
+const exportName=()=>((S.title||'').trim()||'tierlist').replace(/[^\w-]+/g,'_')+'.png';
+$('share').onclick=()=>{$('exporter').showModal();refreshExport();};
+$('eclose').onclick=()=>$('exporter').close();
+$('etitle').onchange=$('epool').onchange=refreshExport;
+$('ecopy').onclick=async()=>{
+  if(!lastExport)return;
+  try{
+    if(!window.ClipboardItem||!navigator.clipboard||!navigator.clipboard.write)throw new Error('unsupported');
+    // pass the blob as a promise so Safari keeps the click's permission
+    await navigator.clipboard.write([new ClipboardItem({'image/png':new Promise((ok,no)=>lastExport.toBlob(b=>b?ok(b):no(new Error('blob')),'image/png'))})]);
+    $('enote').textContent='Copied. Paste it into Discord, a chat or a doc.';
+  }catch(e){$('enote').textContent='This browser blocked copying images. Use Download PNG instead (copying needs the https site, not a file opened from disk).';}
+};
+$('edl').onclick=()=>{
+  if(!lastExport)return;
+  try{lastExport.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=exportName();a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);},'image/png');}
+  catch(e){$('enote').textContent='Export failed: an image blocked it.';}
+};
+
 render();updateReview();
 // resume any lookups interrupted by a page reload
 const pending=Object.keys(S.items).filter(id=>S.items[id].status==='loading');

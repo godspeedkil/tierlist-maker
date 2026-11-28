@@ -66,3 +66,8 @@ dialog input[type=search]{flex:3;font:16px Inter,sans-serif;color:var(--ink);bac
 .cand.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .cand .k{display:inline-block;font-size:11px;padding:1px 6px;border-radius:9px;background:#0f1014;color:var(--mute);align-self:flex-start}
 @media(max-width:600px){.label{flex-basis:72px;font-size:16px}:root{--card-w:62px;--card-h:92px}h1{font-size:22px}}
+.opts{flex-wrap:wrap}
+.opts label{flex:none;display:flex;align-items:center;gap:8px;min-height:38px;cursor:pointer}
+.opts input{width:18px;height:18px;accent-color:var(--accent)}
+.eprev{margin-top:10px;border:1px solid var(--line);border-radius:8px;background:#0f1014;padding:8px;max-height:58vh;overflow:auto;display:flex;justify-content:center}
+.eprev canvas{max-width:100%;height:auto;display:block}
