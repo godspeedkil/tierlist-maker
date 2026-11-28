@@ -318,7 +318,8 @@ async function drawExport(opt){
   const hs=rows.map(r=>Math.max(1,Math.ceil(r.items.length/per))*(CH+GAP)-GAP+2*PAD);
   const showTitle=opt.title&&S.title.trim();
   const titleH=showTitle?70:0;
-  const H=M*2+titleH+hs.reduce((a,b)=>a+b,0)+(rows.length-1)*3;
+  const SEP=2; // dark line between tiers, as on the board
+  const H=M*2+titleH+hs.reduce((a,b)=>a+b,0)+(rows.length-1)*SEP;
   const ids=[...new Set(rows.flatMap(r=>r.items))];
   try{await Promise.all([document.fonts.load('40px "Archivo Black"'),document.fonts.load('600 13px Inter')]);}catch(e){}
   const imgs=Object.fromEntries(await Promise.all(ids.map(async id=>{const it=S.items[id];const c=it&&it.cands[it.ci];return [id,await loadImg(c&&c.src)];})));
@@ -329,6 +330,9 @@ async function drawExport(opt){
   if(showTitle){ctx.fillStyle='#eceef3';ctx.font='40px "Archivo Black", Impact, sans-serif';ctx.textBaseline='middle';
     ctx.fillText(wrapLines(ctx,S.title.trim(),W-2*M,1)[0],M,y+24);y+=titleH;}
   let missing=0;
+  // board frame: rounded corners clip every tier, like #board's border-radius + overflow:hidden
+  const boardH=hs.reduce((a,b)=>a+b,0)+(rows.length-1)*SEP;
+  ctx.save();roundRect(ctx,M,y,W-2*M,boardH,10);ctx.fillStyle='#0f1014';ctx.fill();ctx.clip();
   rows.forEach((r,ri)=>{
     const h=hs[ri],x0=M;
     ctx.fillStyle=r.color;ctx.fillRect(x0,y,LBL,h);
@@ -347,6 +351,8 @@ async function drawExport(opt){
     r.items.forEach((id,i)=>{
       const cx=x0+LBL+PAD+(i%per)*(CW+GAP),cy=y+PAD+Math.floor(i/per)*(CH+GAP);
       const im=imgs[id],it=S.items[id];
+      ctx.save();ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=4;ctx.shadowOffsetY=1;
+      roundRect(ctx,cx,cy,CW,CH,5);ctx.fillStyle='#262932';ctx.fill();ctx.restore();
       ctx.save();roundRect(ctx,cx,cy,CW,CH,5);ctx.clip();
       if(im){const s=Math.max(CW/im.width,CH/im.height),sw=CW/s,sh=CH/s;
         ctx.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,cx,cy,CW,CH);}
@@ -356,17 +362,30 @@ async function drawExport(opt){
       ctx.restore();
     });
     ctx.textAlign='start';
-    y+=h+3;
+    y+=h+SEP;
   });
+  ctx.restore();
+  // hairline border around the board, matching the page
+  roundRect(ctx,M+.5,M+titleH+.5,W-2*M-1,boardH-1,10);ctx.strokeStyle='#343846';ctx.lineWidth=1;ctx.stroke();
   return {cv,missing};
 }
 let lastExport=null;
 async function refreshExport(){
   $('eprev').innerHTML='<p class="hint">Drawing…</p>';$('enote').textContent='';
   const r=await drawExport({title:$('etitle').checked,pool:$('epool').checked});
-  lastExport=r.cv;$('eprev').replaceChildren(r.cv);
+  lastExport=r.cv;$('eprev').replaceChildren(r.cv);fitPreview();
   if(r.missing)$('enote').textContent=`${r.missing} poster${r.missing>1?'s':''} couldn't be loaded for export and show as a title card instead.`;
 }
+// size the preview explicitly so no browser can stretch it: scale to fit the box, keep the aspect ratio
+function fitPreview(){
+  const cv=lastExport;if(!cv||!cv.isConnected)return;
+  const box=$('eprev'),cs=getComputedStyle(box);
+  const maxW=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  const maxH=Math.max(200,window.innerHeight*0.55);
+  const k=Math.min(maxW/cv.width,maxH/cv.height,0.5); // canvas is drawn at 2x, so 0.5 = actual size
+  cv.style.width=Math.floor(cv.width*k)+'px';cv.style.height=Math.floor(cv.height*k)+'px';
+}
+window.addEventListener('resize',fitPreview);
 const exportName=()=>((S.title||'').trim()||'tierlist').replace(/[^\w-]+/g,'_')+'.png';
 $('share').onclick=()=>{$('exporter').showModal();refreshExport();};
 $('eclose').onclick=()=>$('exporter').close();
