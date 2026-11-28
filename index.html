@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Make tier lists of movies, TV series and video games with posters fetched automatically.">
+<title>Tier List Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header>
+  <h1><input id="title" aria-label="List title" value="My Tier List"></h1>
+  <div class="bar">
+    <label class="hint" style="margin:0">Poster size
+      <select id="size"><option value="s">Small</option><option value="m" selected>Medium</option><option value="l">Large</option></select>
+    </label>
+    <button id="export">Export JSON</button>
+    <label class="btn">Import JSON<input id="import" type="file" accept=".json,application/json" hidden></label>
+    <button id="reset">Reset</button>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div id="board"></div>
+    <button id="add">+ Add tier</button>
+  </section>
+
+  <aside>
+    <div class="panel">
+      <h2>Add titles</h2>
+      <textarea id="list" placeholder="One title per line, e.g.&#10;The Matrix&#10;Breaking Bad&#10;Hades (2020)"></textarea>
+      <div class="row">
+        <select id="kind" aria-label="Media type">
+          <option value="auto">Auto-detect</option>
+          <option value="movie">Movies</option>
+          <option value="series">TV series</option>
+          <option value="game">Video games</option>
+        </select>
+        <button class="primary" id="fetch">Fetch posters</button>
+      </div>
+      <p class="hint">Auto-detect handles mixed movie/series/game lists. Force a type with a tag like <b>[movie]</b>, <b>[series]</b> or <b>[game]</b>, and add a year such as "Dune (2021)" or "The Office (UK)" to pin a version. Posters marked <b>?</b> had several possible matches: click to choose.</p>
+      <div class="status" id="status"></div>
+      <button id="review" class="primary"></button>
+    </div>
+
+    <div class="panel">
+      <h2>Unranked</h2>
+      <div id="pool" class="items"></div>
+      <p class="hint">Hover a poster: ⇄ choose a different match, ⤒ upload your own image, ✕ remove.</p>
+    </div>
+
+    <div class="panel">
+      <h2>Color scheme</h2>
+      <div class="swatches" id="schemes"></div>
+    </div>
+  </aside>
+</main>
+<input type="file" id="upload" accept="image/*" hidden>
+<dialog id="picker">
+  <form id="pform">
+    <div class="phead"><h2 id="ptitle">Choose the right match</h2><button type="button" id="pclose" aria-label="Close">✕</button></div>
+    <p class="hint" id="pinfo"></p>
+    <div class="row">
+      <input type="search" id="pq" aria-label="Search title" placeholder="Search a different title, year or alternate name">
+      <select id="pkind" aria-label="Media type"><option value="auto">Any type</option><option value="movie">Movie</option><option value="series">TV series</option><option value="game">Video game</option></select>
+      <button class="primary">Search</button>
+    </div>
+    <div id="pgrid"></div>
+    <div class="row" style="margin-top:12px">
+      <button type="button" id="pupload">Upload my own image</button>
+      <button type="button" id="pskip">Keep current</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="js/app.js"></script>
+</body>
+</html>
