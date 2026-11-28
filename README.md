@@ -24,7 +24,9 @@ python3 -m http.server 8000
 
 ## Deploying
 
-Every push to `main` deploys the site to GitHub Pages through `.github/workflows/pages.yml`. If the first run fails because Pages is off, go to **Settings → Pages**, set **Source** to **GitHub Actions**, and re-run the workflow.
+Every push to `main` deploys the site to GitHub Pages through `.github/workflows/pages.yml`.
+
+One-time setup for a new repo: go to **Settings → Pages** and set **Source** to **GitHub Actions**. The workflow can't turn Pages on by itself. If you pushed before doing this, re-run the failed workflow from the **Actions** tab.
 
 ## Project layout
 
